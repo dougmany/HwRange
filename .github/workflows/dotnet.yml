@@ -26,8 +26,8 @@ jobs:
       run: dotnet build --no-restore
     - name: Test
       run: dotnet test --no-build --verbosity normal
-    - name: Publish
-      run: dotnet publish -c Release -o website
+    - name: Publish app
+      run: dotnet publish HwMiles/HwMiles.csproj -c Release -o website
     - name: Upload a Build Artifact
       uses: actions/upload-artifact@v4
       with:
