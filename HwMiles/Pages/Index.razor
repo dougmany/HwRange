@@ -3,7 +3,7 @@
 @inject HwMiles.HWMilesService hwMilesService;
 @inject LocalStorageService Storage;
 
-<PageTitle>HW  Miles</PageTitle>
+<PageTitle>HW Miles</PageTitle>
 
 <h1>Highway EV Range</h1>
 
@@ -106,19 +106,21 @@ else
                 @foreach (var vehicle in vehicles.Select((value, i) => new { i, value }))
                 {
                     <tr>
-                        <td data-label="Model" title="@vehicle.value.id">@vehicle.value.year @vehicle.value.make @vehicle.value.model</td>
-                        <td data-label="HW kWh/mi">@vehicle.value.highwayEover100</td>
-                        <td data-label="HW Range">@vehicle.value.rangeHwy</td>
-                        <td data-label="Remove"><button class="btn btn-primary" @onclick="@(()=>DeleteVehicle(@vehicle.i))">X</button></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    }
-}
-<footer>
-  <p><a href="https://github.com/dougmany/HwRange">Github Site</a></p>
-</footer> 
+                        <td data-label="Model" title="@vehicle.value.id">@vehicle.value.year @vehicle.value.make
+                            @vehicle.value.model</td>
+                            <td data-label="HW kWh/mi">@vehicle.value.highwayEover100</td>
+                            <td data-label="HW Range">@vehicle.value.rangeHwy</td>
+                            <td data-label="Remove"><button class="btn btn-primary"
+                                                                @onclick="@(() => DeleteVehicle(@vehicle.i))">X</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        }
+        <footer>
+            <p><a href="https://github.com/dougmany/HwRange">Github Site</a></p>
+        </footer>
 
 @code {
     private bool isSortedAscending;
@@ -139,21 +141,17 @@ else
         await GetLocalValue();
         await LoadVehicleCapacities();
 
-        try
-        {
-            MenuItems menuItems = await epaService.httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/year?format=json");
-            vParams.Years = menuItems?.MenuItem?.ToList() ?? new List<MenuItem>();
+        vParams.Years = await epaService.GetYearsAsync();
 
-            if (vParams.Years.Any())
-            {
-                vParams.Year = vParams.Years.First().Value;
-                await LoadMakesForYear(vParams.Year);
-            }
+        if (vParams.Years.Any())
+        {
+            apiAvailable = true;
+            vParams.Year = vParams.Years.First().Value;
+            await LoadMakesForYear(vParams.Year);
         }
-        catch (Exception ex)
+        else
         {
             apiAvailable = false;
-            Console.Error.WriteLine($"EPA API unavailable: {ex.Message}");
         }
     }
 
@@ -164,29 +162,18 @@ else
             return;
         }
 
-        Vehicle vehicle;
-        try
-        {
-            vehicle = await epaService.httpClient.GetFromJsonAsync<Vehicle>($"ws/rest/vehicle/{vParams.VehicleID}");
-        }
-        catch (Exception ex)
-        {
-            apiAvailable = false;
-            Console.Error.WriteLine($"EPA API unavailable while adding: {ex.Message}");
-            return;
-        }
-
+        var vehicle = await epaService.GetVehicleAsync(vParams.VehicleID);
         if (vehicle == null)
         {
             return;
         }
 
-        if (vehicles.Any(v => v.id == vehicle.id))
+        if (vehicles.Any(v => (int)v.id == (int)vehicle.id))
         {
             return;
         }
 
-        var capacity = vehicleCapacities.Where(vc => vc.Id == vehicle.id);
+        var capacity = vehicleCapacities.Where(vc => vc.Id == (int)vehicle.id);
         if (capacity.Any())
         {
             vehicle.UsableBattery = capacity.First().Capacity;
@@ -254,23 +241,13 @@ else
         }
 
         vParams.Year = year;
+        vParams.Makes = await epaService.GetMakesAsync(vParams.Year);
+        Console.WriteLine($"Got Makes: {vParams.Makes.Count}");
 
-        try
+        if (vParams.Makes.Any())
         {
-            MenuItems menuItems = await epaService.httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/make?year={vParams.Year}&format=json");
-            vParams.Makes = menuItems?.MenuItem?.ToList() ?? new List<MenuItem>();
-            Console.WriteLine($"Got Makes: {vParams.Makes.Count}");
-
-            if (vParams.Makes.Any())
-            {
-                vParams.Make = vParams.Makes.First().Value;
-                await LoadModelsForMake(vParams.Make);
-            }
-        }
-        catch (Exception ex)
-        {
-            apiAvailable = false;
-            Console.Error.WriteLine($"EPA API unavailable while getting makes: {ex.Message}");
+            vParams.Make = vParams.Makes.First().Value;
+            await LoadModelsForMake(vParams.Make);
         }
     }
 
@@ -287,23 +264,13 @@ else
         }
 
         vParams.Make = make;
+        vParams.Models = await epaService.GetModelsAsync(vParams.Year, vParams.Make);
+        Console.WriteLine($"Got Models: {vParams.Models.Count}");
 
-        try
+        if (vParams.Models.Any())
         {
-            MenuItems menuItems = await epaService.httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/model?year={vParams.Year}&make={vParams.Make}&format=json");
-            vParams.Models = menuItems?.MenuItem?.ToList() ?? new List<MenuItem>();
-            Console.WriteLine($"Got Models: {vParams.Models.Count}");
-
-            if (vParams.Models.Any())
-            {
-                vParams.Model = vParams.Models.First().Value;
-                await LoadModelOptionsForModel(vParams.Model);
-            }
-        }
-        catch (Exception ex)
-        {
-            apiAvailable = false;
-            Console.Error.WriteLine($"EPA API unavailable while getting models: {ex.Message}");
+            vParams.Model = vParams.Models.First().Value;
+            await LoadModelOptionsForModel(vParams.Model);
         }
     }
 
@@ -319,27 +286,17 @@ else
         }
 
         vParams.Model = model;
+        vParams.ModelOptions = await epaService.GetOptionsAsync(vParams.Year, vParams.Make, vParams.Model);
+        Console.WriteLine($"Got Options: {vParams.ModelOptions.Count}");
 
-        try
+        if (vParams.ModelOptions.Any())
         {
-            var menuItems = await epaService.httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/options?year={vParams.Year}&make={vParams.Make}&model={vParams.Model}&format=json");
-            vParams.ModelOptions = menuItems?.MenuItem?.ToList() ?? new List<MenuItem>();
-            Console.WriteLine($"Got Options: {vParams.ModelOptions.Count}");
-
-            if (vParams.ModelOptions.Any())
+            var first = vParams.ModelOptions.First();
+            if (int.TryParse(first.Value, out var vehicleId))
             {
-                var first = vParams.ModelOptions.First();
-                if (int.TryParse(first.Value, out var vehicleId))
-                {
-                    vParams.VehicleID = vehicleId;
-                }
-                newName = first.Text;
+                vParams.VehicleID = vehicleId;
             }
-        }
-        catch (Exception ex)
-        {
-            apiAvailable = false;
-            Console.Error.WriteLine($"EPA API unavailable while getting options: {ex.Message}");
+            newName = first.Text;
         }
     }
 

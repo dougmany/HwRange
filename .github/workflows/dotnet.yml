@@ -5,6 +5,12 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  schedule:
+    - cron: '0 8 * * 1' # Refresh EV data and republish every Monday at 08:00 UTC
+  workflow_dispatch:    # Adds a manual "Run workflow" button in GitHub Actions
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -16,38 +22,51 @@ jobs:
       uses: actions/checkout@v4
       with: 
         fetch-depth: 0
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Generate EV snapshot JSON
+      run: python HwMiles/Scripts/update_ev_vehicles.py
+
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 8.0.x
+
     - name: Restore dependencies
       run: dotnet restore
+
     - name: Build
       run: dotnet build --no-restore
+
     - name: Test
       run: dotnet test --no-build --verbosity normal
+
     - name: Publish app
       run: dotnet publish HwMiles/HwMiles.csproj -c Release -o website
+
     - name: Upload a Build Artifact
       uses: actions/upload-artifact@v4
       with:
         name: website
         path: website/wwwroot/**
         if-no-files-found: error
-    - name: setup git config
+
+    # Only publish to ghpages on main pushes, schedules, or manual runs (skip PRs)
+    - name: Deploy to ghpages
+      if: github.event_name != 'pull_request'
       run: |
-        # setup the username and email. I tend to use 'GitHub Actions Bot' with no email by default
         git config user.name "GitHub Actions Bot"
         git config user.email "<>"
-    - name: checkout
-      run: |
-        # Stage the file, commit and push
         git checkout ghpages
-    - name: copy files
-      run: cp -r ./website/wwwroot/. ./docs
-    - name: commit
-      run: |
-        # Stage the file, commit and push
+        cp -r ./website/wwwroot/. ./docs
         git add ./docs
-        git commit -m "Publish Site"
-        git push origin ghpages
+        if ! git diff --staged --quiet; then
+          git commit -m "Publish Site"
+          git push origin ghpages
+        else
+          echo "No changes to publish"
+        fi
