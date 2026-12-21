@@ -11,6 +11,13 @@
     This page pulls highway efficency and range data from the EPA's web service.
 </p>
 
+@if (epaService.IsUsingCachedData)
+{
+    <p class="text-muted small" role="status">
+        Using cached vehicle data because fueleconomy.gov is unavailable.
+    </p>
+}
+
 @if (vehicles == null)
 {
     <p><em>Loading...</em></p>

@@ -1,3 +1,5 @@
+#nullable enable
+
 using System.Net.Http.Json;
 
 namespace HwMiles;
@@ -7,6 +9,7 @@ public class EPAService
     public HttpClient httpClient { get; }
     private readonly HWMilesService _hwMilesService;
     private List<Vehicle>? _cachedFallback;
+    public bool IsUsingCachedData { get; private set; }
 
     public EPAService(HttpClient httpClient, HWMilesService hwMilesService)
     {
@@ -17,6 +20,8 @@ public class EPAService
 
     private async Task<List<Vehicle>> GetFallbackVehiclesAsync()
     {
+        IsUsingCachedData = true;
+
         if (_cachedFallback == null)
         {
             try
@@ -38,7 +43,11 @@ public class EPAService
         try
         {
             var res = await httpClient.GetFromJsonAsync<MenuItems>("/ws/rest/vehicle/menu/year?format=json");
-            if (res?.MenuItem?.Any() == true) return res.MenuItem;
+            if (res?.MenuItem?.Any() == true)
+            {
+                IsUsingCachedData = false;
+                return res.MenuItem;
+            }
         }
         catch { }
 
@@ -55,7 +64,11 @@ public class EPAService
         try
         {
             var res = await httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/make?year={year}&format=json");
-            if (res?.MenuItem?.Any() == true) return res.MenuItem;
+            if (res?.MenuItem?.Any() == true)
+            {
+                IsUsingCachedData = false;
+                return res.MenuItem;
+            }
         }
         catch { }
 
@@ -73,7 +86,11 @@ public class EPAService
         try
         {
             var res = await httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/model?year={year}&make={Uri.EscapeDataString(make)}&format=json");
-            if (res?.MenuItem?.Any() == true) return res.MenuItem;
+            if (res?.MenuItem?.Any() == true)
+            {
+                IsUsingCachedData = false;
+                return res.MenuItem;
+            }
         }
         catch { }
 
@@ -91,7 +108,11 @@ public class EPAService
         try
         {
             var res = await httpClient.GetFromJsonAsync<MenuItems>($"/ws/rest/vehicle/menu/options?year={year}&make={Uri.EscapeDataString(make)}&model={Uri.EscapeDataString(model)}&format=json");
-            if (res?.MenuItem?.Any() == true) return res.MenuItem;
+            if (res?.MenuItem?.Any() == true)
+            {
+                IsUsingCachedData = false;
+                return res.MenuItem;
+            }
         }
         catch { }
 
@@ -114,7 +135,11 @@ public class EPAService
         try
         {
             var res = await httpClient.GetFromJsonAsync<Vehicle>($"ws/rest/vehicle/{id}");
-            if (res != null) return res;
+            if (res != null)
+            {
+                IsUsingCachedData = false;
+                return res;
+            }
         }
         catch { }
 
